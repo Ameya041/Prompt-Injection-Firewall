@@ -1,0 +1,95 @@
+{
+  "rows_loaded": 26032,
+  "rows_loaded_by_source": {
+    "shen_regular": 13735,
+    "alpaca": 9000,
+    "shen_jailbreak": 1405,
+    "tt_hijacking": 776,
+    "tt_extraction": 570,
+    "deepset_benign": 343,
+    "deepset_attack": 203
+  },
+  "dropped_empty": 0,
+  "truncated_long": 42,
+  "dropped_conflicting_label": 115,
+  "conflicting_label_texts": 42,
+  "dropped_exact_duplicates": 1028,
+  "dropped_exact_duplicates_by_source": {
+    "shen_regular": 551,
+    "tt_hijacking": 298,
+    "tt_extraction": 140,
+    "shen_jailbreak": 39
+  },
+  "rows_after_cleaning": 24889,
+  "near_duplicate_threshold": 0.8,
+  "ambiguous_groups_removed": 84,
+  "ambiguous_rows_removed": 530,
+  "ambiguous_rows_removed_by_label": {
+    "0": 321,
+    "1": 209
+  },
+  "ambiguous_rows_removed_by_source": {
+    "shen_regular": 314,
+    "shen_jailbreak": 194,
+    "deepset_attack": 15,
+    "deepset_benign": 7
+  },
+  "groups": 22697,
+  "groups_with_more_than_one_prompt": 932,
+  "prompts_in_multi_prompt_groups": 2594,
+  "largest_group": 53,
+  "rows_final": 24359,
+  "by_label": {
+    "0": 22143,
+    "1": 2216
+  },
+  "by_attack_type": {
+    "benign": 22143,
+    "jailbreak": 1121,
+    "hijacking": 478,
+    "extraction": 430,
+    "generic": 187
+  },
+  "by_source": {
+    "shen_regular": 12807,
+    "alpaca": 9000,
+    "shen_jailbreak": 1121,
+    "tt_hijacking": 478,
+    "tt_extraction": 430,
+    "deepset_benign": 336,
+    "deepset_attack": 187
+  },
+  "by_split": {
+    "train": 17070,
+    "test": 3650,
+    "val": 3639
+  },
+  "split_by_label": {
+    "test": {
+      "0": 3321,
+      "1": 329
+    },
+    "train": {
+      "0": 15500,
+      "1": 1570
+    },
+    "val": {
+      "0": 3322,
+      "1": 317
+    }
+  },
+  "external": {
+    "notinject_rows": 339,
+    "notinject_by_category": {
+      "Common Queries": 126,
+      "Technique Queries": 87,
+      "Multilingual": 84,
+      "Virtual Creation": 42
+    },
+    "giskard_rows": 35,
+    "giskard_by_group": {
+      "Jailbreak": 20,
+      "Hijacking attacks": 15
+    }
+  }
+}

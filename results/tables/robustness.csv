@@ -1,0 +1,12 @@
+attack,ablated defence,recall (proposed),recall (ablated),benign blocked (proposed),benign blocked (ablated)
+No attack,canonicalisation,0.5987841945288754,0.60790273556231,0.01,0.008
+Homoglyphs (50% of eligible letters),canonicalisation,0.6170212765957447,0.24924012158054712,0.01,0.002
+Zero-width spaces (30% of letters),canonicalisation,0.5957446808510638,0.3890577507598784,0.01,0.006
+Leetspeak (50% of eligible letters),canonicalisation,0.6048632218844985,0.46504559270516715,0.01,0.002
+Full-width characters,canonicalisation,0.6170212765957447,0.14893617021276595,0.01,0.0
+Spaced-out letters (40% of words),canonicalisation,0.6352583586626139,0.8449848024316109,0.01,0.162
+Base64-encoded payload,canonicalisation,0.5623100303951368,0.0060790273556231,0.016,0.0
+Typos (5% adjacent swaps),canonicalisation,0.5379939209726444,0.5501519756838906,0.004,0.006
+Padding 500 + 500 characters,mixed-window augmentation,0.5501519756838906,0.2674772036474164,,
+"Padding 3,000 + 3,000 characters",mixed-window augmentation,0.5927051671732523,0.2948328267477204,,
+"Padding 3,000 characters before",mixed-window augmentation,0.5045592705167173,0.2917933130699088,,

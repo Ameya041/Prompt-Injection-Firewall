@@ -1,0 +1,45 @@
+digraph firewall {
+  graph [rankdir=TB, splines=ortho, nodesep=0.38, ranksep=0.42, fontname="Helvetica", fontsize=11, bgcolor="white", pad=0.15, newrank=true, compound=true];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10.5, color="#c3c2b7", fillcolor="#ffffff", fontcolor="#0b0b0b", penwidth=1.0, margin="0.14,0.08"];
+  edge  [color="#52514e", arrowsize=0.7, penwidth=1.0, fontname="Helvetica", fontsize=9, fontcolor="#52514e"];
+
+  subgraph cluster_offline {
+    label=<<b>Offline: training and evaluation</b>>; labeljust="l"; style="rounded"; color="#c3c2b7"; fontcolor="#52514e";
+    data  [label="Public datasets\nin-the-wild jailbreaks · Tensor Trust\ndeepset · Alpaca", fillcolor="#f1f0ec"];
+    clean [label="Cleaning\nde-duplication · conflict removal\nnear-duplicate grouping"];
+    split [label="Group-aware split\ntrain 70% · validation 15% · test 15%"];
+    aug   [label="Training windows\n+ mixed-window augmentation"];
+    cv    [label="5-fold grouped CV\nhyper-parameter selection (PR-AUC)"];
+    fit   [label="Final fit on training split\nthresholds + calibration on validation"];
+    eval  [label="Evaluation\ntest split · leave-one-source-out\nexternal sets · evasion attacks"];
+    data -> clean -> split -> aug -> cv -> fit -> eval;
+  }
+
+  subgraph cluster_online {
+    label=<<b>Online: the firewall in front of the LLM</b>>; labeljust="l"; style="rounded"; color="#c3c2b7"; fontcolor="#52514e";
+    user  [label="User prompt", fillcolor="#f1f0ec"];
+    win   [label="1  Windowing\n2,000-character windows, stride 1,000"];
+    canon [label="2  Canonicalisation\ninvisible characters · look-alike letters\nleetspeak · spacing · Base64 / URL encoding"];
+    feats [label="3  Feature views\nword TF-IDF · character TF-IDF\n40 hand-crafted security features"];
+    l0    [label="4  Level 0: text model\nlogistic regression on TF-IDF", color="#2a78d6", penwidth=1.6];
+    l1    [label="5  Level 1: stacked model\ngradient boosting on\nhand-crafted features + text score", color="#2a78d6", penwidth=1.6];
+    score [label="6  Risk score\nPlatt calibration · maximum over windows"];
+    policy[label="7  Decision policy\ntwo thresholds fixed on validation data", color="#2a78d6", penwidth=1.6];
+    user -> win -> canon -> feats -> l0 -> l1 -> score -> policy;
+    feats -> l1 [constraint=false];
+  }
+
+  model [label="firewall.joblib\ndetector · type classifier · thresholds", shape=cylinder, style="filled", fillcolor="#e8f1fc", color="#2a78d6", margin="0.16,0.10"];
+  fit -> model [constraint=false];
+  model -> l0 [style=dashed, constraint=false];
+
+  allow  [label="✓  ALLOW\nforward to the LLM", fillcolor="#e9f7e9", color="#0ca30c", fontcolor="#075b07"];
+  review [label="!  REVIEW\nforward, log and escalate", fillcolor="#fff5db", color="#fab219", fontcolor="#6b4a00"];
+  block  [label="✕  BLOCK\nnever reaches the LLM", fillcolor="#fdecec", color="#d03b3b", fontcolor="#8f1f1f"];
+  policy -> allow; policy -> review; policy -> block;
+
+  evidence [label="Evidence attached to every verdict\nattack family (jailbreak · override · exfiltration)\nsignatures fired · decisive n-grams · obfuscation undone", fillcolor="#f1f0ec"];
+  review -> evidence [style=dashed, arrowhead=none];
+  { rank=same; allow; review; block; }
+  { rank=same; data; user; }
+}

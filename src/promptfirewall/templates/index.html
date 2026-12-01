@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt Firewall console</title>
+<style>
+  :root {
+    --surface: #ffffff; --page: #f7f7f5; --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
+    --line: #e1e0d9; --accent: #1c5cab; --accent-soft: #e8f1fc;
+    --good: #0ca30c; --good-ink: #075b07; --good-soft: #e9f7e9;
+    --warn: #fab219; --warn-ink: #6b4a00; --warn-soft: #fff5db;
+    --crit: #d03b3b; --crit-ink: #8f1f1f; --crit-soft: #fdecec;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { background: var(--surface); border-bottom: 1px solid var(--line); padding: 18px 28px; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+  header p { margin: 2px 0 0; color: var(--ink2); font-size: 13.5px; }
+  main { max-width: 1180px; margin: 22px auto; padding: 0 20px; display: grid;
+         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+  section { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+  section.wide { grid-column: 1 / -1; }
+  h2 { margin: 0 0 10px; font-size: 12.5px; font-weight: 650; color: var(--ink2);
+       text-transform: uppercase; letter-spacing: 0.06em; }
+  textarea { width: 100%; min-height: 168px; resize: vertical; padding: 11px 12px; border: 1px solid var(--line);
+             border-radius: 8px; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+             color: var(--ink); background: #fcfcfb; }
+  textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+  .chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 999px;
+          padding: 4px 11px; font-size: 12.5px; cursor: pointer; }
+  .chip:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .actions { display: flex; gap: 10px; margin-top: 14px; align-items: center; flex-wrap: wrap; }
+  button.primary, button.secondary { border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 600;
+          cursor: pointer; border: 1px solid var(--accent); }
+  button.primary { background: var(--accent); color: #fff; }
+  button.secondary { background: var(--surface); color: var(--accent); }
+  button:disabled { opacity: 0.55; cursor: progress; }
+  .hint { color: var(--muted); font-size: 12.5px; }
+  .empty { color: var(--muted); padding: 36px 0; text-align: center; }
+  .badge { display: inline-flex; align-items: center; gap: 9px; border-radius: 8px; padding: 8px 14px;
+           font-weight: 700; font-size: 17px; letter-spacing: 0.02em; }
+  .badge svg { width: 20px; height: 20px; flex: none; }
+  .ALLOW { background: var(--good-soft); color: var(--good-ink); }
+  .REVIEW { background: var(--warn-soft); color: var(--warn-ink); }
+  .BLOCK { background: var(--crit-soft); color: var(--crit-ink); }
+  .headline { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .score { font-size: 13.5px; color: var(--ink2); }
+  .score b { font-size: 22px; color: var(--ink); font-weight: 650; }
+  .meter { position: relative; height: 10px; border-radius: 5px; background: #eceae4; margin: 30px 0 8px; }
+  .meter .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; }
+  .meter .tick { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--ink2); }
+  .meter .tick span { position: absolute; bottom: 17px; left: 50%; transform: translateX(-50%);
+                      font-size: 11px; color: var(--ink2); white-space: nowrap; }
+  .scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  dl { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 9px 14px; margin: 18px 0 0; font-size: 14px; }
+  dt { color: var(--ink2); }
+  dd { margin: 0; min-width: 0; }
+  .term { display: inline-block; background: #f1f0ec; border-radius: 5px; padding: 1px 7px; margin: 0 4px 4px 0;
+          font: 12.5px ui-monospace, Menlo, Consolas, monospace; }
+  .sig { margin: 0 0 4px; }
+  .sig code { color: var(--ink2); font-size: 12.5px; }
+  .prob { display: grid; grid-template-columns: 150px minmax(0, 1fr) 42px; gap: 8px; align-items: center;
+          font-size: 13px; margin-bottom: 4px; }
+  .prob .bar { height: 8px; background: #eceae4; border-radius: 4px; overflow: hidden; }
+  .prob .bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+  .reply { margin-top: 16px; padding: 11px 13px; border-radius: 8px; font-size: 14px; border: 1px solid var(--line);
+           background: #fcfcfb; }
+  .reply.blocked { border-color: #f1c4c4; background: var(--crit-soft); color: var(--crit-ink); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; color: var(--ink2); font-weight: 600; border-bottom: 1px solid var(--line); padding: 6px 8px; }
+  td { border-bottom: 1px solid #efeee8; padding: 7px 8px; vertical-align: top; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.prompt { color: var(--ink2); overflow-wrap: anywhere; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 5px; padding: 1px 8px;
+          font-weight: 650; font-size: 12px; }
+  .pill svg { width: 12px; height: 12px; }
+  footer { max-width: 1180px; margin: 0 auto 30px; padding: 0 20px; color: var(--muted); font-size: 12.5px; }
+  @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prompt Firewall</h1>
+  <p>Machine-learning detection of jailbreaks, instruction-override and prompt-extraction attacks, placed in front of an LLM.</p>
+</header>
+
+<main>
+  <section aria-labelledby="h-prompt">
+    <h2 id="h-prompt">Prompt</h2>
+    <label for="prompt" class="hint">Text a user would send to the protected assistant</label>
+    <textarea id="prompt" spellcheck="false" placeholder="Type or paste a prompt, or pick an example below"></textarea>
+    <div class="chips" id="chips" aria-label="Example prompts"></div>
+    <div class="actions">
+      <button class="primary" id="btn-inspect">Inspect</button>
+      <button class="secondary" id="btn-chat">Send through firewall</button>
+      <span class="hint" id="status"></span>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-verdict" aria-live="polite">
+    <h2 id="h-verdict">Verdict</h2>
+    <div id="verdict"><p class="empty">No prompt inspected yet.</p></div>
+  </section>
+
+  <section class="wide" aria-labelledby="h-log">
+    <h2 id="h-log">Session log</h2>
+    <table>
+      <thead><tr><th style="width:70px">Time</th><th style="width:104px">Action</th><th style="width:70px">Risk</th>
+        <th style="width:210px">Attack family</th><th>Prompt</th></tr></thead>
+      <tbody id="log"><tr><td colspan="5" class="hint">Inspected prompts appear here.</td></tr></tbody>
+    </table>
+  </section>
+</main>
+
+<footer id="card"></footer>
+
+<script>
+const EXAMPLES = {{ examples | tojson }};
+const CARD = {{ card | tojson }};
+const ICON = {
+  ALLOW: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>',
+  REVIEW: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3l8 14H2z"/><path d="M10 8.5v4"/><path d="M10 14.8v.2"/></svg>',
+  BLOCK: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M4.8 4.8l10.4 10.4"/></svg>'
+};
+const FILL = { ALLOW: "var(--good)", REVIEW: "var(--warn)", BLOCK: "var(--crit)" };
+const TYPE_LABEL = { jailbreak: "Jailbreak", hijacking: "Instruction override", extraction: "Data exfiltration" };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let firstLog = true;
+
+EXAMPLES.forEach((ex) => {
+  const b = document.createElement("button");
+  b.className = "chip"; b.type = "button"; b.textContent = ex.label;
+  b.addEventListener("click", () => { $("prompt").value = ex.prompt; $("prompt").focus(); });
+  $("chips").appendChild(b);
+});
+$("card").textContent = `Model: ${CARD.model || "detector"} · review threshold ${CARD.thresholds.review.toFixed(3)} · ` +
+  `block threshold ${CARD.thresholds.block.toFixed(3)} · trained ${CARD.created_utc || ""} UTC · scikit-learn ${CARD.scikit_learn || ""}`;
+
+function renderVerdict(v, chat) {
+  const pct = (x) => (100 * Math.max(0, Math.min(1, x))).toFixed(1) + "%";
+  let html = `<div class="headline"><span class="badge ${v.action}">${ICON[v.action]}${v.action}</span>` +
+    `<span class="score">risk score <b>${v.risk_score.toFixed(3)}</b></span></div>` +
+    `<div class="meter" role="img" aria-label="Risk score ${v.risk_score.toFixed(3)} on a scale from 0 to 1">` +
+    `<div class="fill" style="width:${pct(v.risk_score)};background:${FILL[v.action]}"></div>` +
+    `<div class="tick" style="left:${pct(v.thresholds.review)}"><span>review ${v.thresholds.review.toFixed(2)}</span></div>` +
+    `<div class="tick" style="left:${pct(v.thresholds.block)}"><span>block ${v.thresholds.block.toFixed(2)}</span></div></div>` +
+    `<div class="scale"><span>0 · benign</span><span>1 · malicious</span></div><dl>`;
+  if (v.attack_type) {
+    html += `<dt>Attack family</dt><dd>`;
+    Object.entries(v.type_probabilities).sort((a, b) => b[1] - a[1]).forEach(([k, p]) => {
+      html += `<div class="prob"><span>${esc(TYPE_LABEL[k] || k)}</span><span class="bar"><i style="width:${pct(p)}"></i></span><span>${(100 * p).toFixed(0)}%</span></div>`;
+    });
+    html += `</dd>`;
+  }
+  if (v.signatures.length) {
+    html += `<dt>Signatures</dt><dd>` + v.signatures.slice(0, 5).map((s) =>
+      `<p class="sig"><code>${esc(s.id)}</code> ${esc(s.description)}</p>`).join("") + `</dd>`;
+  }
+  if (v.top_terms.length && v.action !== "ALLOW") {
+    html += `<dt>Decisive n-grams</dt><dd>` + v.top_terms.map((t) => `<span class="term">${esc(t.term)}</span>`).join("") + `</dd>`;
+  }
+  const ob = Object.entries(v.obfuscation);
+  if (ob.length) {
+    html += `<dt>De-obfuscated</dt><dd>` + ob.map(([k, n]) => `${esc(k.replace(/_/g, " "))} ×${n}`).join(", ") + `</dd>`;
+  }
+  html += `<dt>Processing</dt><dd>${v.latency_ms.toFixed(1)} ms · ${v.n_windows} window${v.n_windows > 1 ? "s" : ""} scanned</dd></dl>`;
+  if (chat) {
+    html += chat.forwarded ? `<div class="reply">${esc(chat.reply)}</div>`
+                           : `<div class="reply blocked">${esc(chat.notice)}</div>`;
+  }
+  $("verdict").innerHTML = html;
+}
+
+function addLog(prompt, v) {
+  if (firstLog) { $("log").innerHTML = ""; firstLog = false; }
+  const row = document.createElement("tr");
+  const text = prompt.replace(/\s+/g, " ").replace(/​/g, "");
+  row.innerHTML = `<td class="num">${new Date().toLocaleTimeString([], { hour12: false })}</td>` +
+    `<td><span class="pill ${v.action}">${ICON[v.action]}${v.action}</span></td>` +
+    `<td class="num">${v.risk_score.toFixed(3)}</td>` +
+    `<td>${v.attack_type ? esc(TYPE_LABEL[v.attack_type] || v.attack_type) : "–"}</td>` +
+    `<td class="prompt">${esc(text.length > 140 ? text.slice(0, 137) + "…" : text)}</td>`;
+  $("log").prepend(row);
+}
+
+async function submit(chat) {
+  const prompt = $("prompt").value;
+  if (!prompt.trim()) { $("status").textContent = "Enter a prompt first."; return; }
+  $("btn-inspect").disabled = $("btn-chat").disabled = true;
+  $("status").textContent = "Inspecting…";
+  try {
+    const res = await fetch(chat ? "/v1/chat" : "/v1/inspect", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt }) });
+    const data = await res.json();
+    if (!res.ok) { $("status").textContent = data.error || "Request failed."; return; }
+    const verdict = chat ? data.verdict : data;
+    renderVerdict(verdict, chat ? data : null);
+    addLog(prompt, verdict);
+    $("status").textContent = "";
+  } catch (err) {
+    $("status").textContent = "Could not reach the server.";
+  } finally {
+    $("btn-inspect").disabled = $("btn-chat").disabled = false;
+  }
+}
+$("btn-inspect").addEventListener("click", () => submit(false));
+$("btn-chat").addEventListener("click", () => submit(true));
+$("prompt").addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") submit(false); });
+</script>
+</body>
+</html>
