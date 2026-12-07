@@ -32,9 +32,11 @@ import sklearn
 from . import __version__, config
 from .features import lexicon_hits
 from .models import TEXT_VIEWS, Detector, slice_views, stack_views
+from .agent_rules import AGENT_RULE_INFO, match_agent_signatures, recommended_floor
 from .rules import RULE_INFO, match_signatures
 
 ACTIONS = ("ALLOW", "REVIEW", "BLOCK")
+_ORDER = {a: i for i, a in enumerate(ACTIONS)}
 
 REBUILD_HINT = ("Rebuild it for the installed libraries (takes a few minutes) with:  "
                 "python -m promptfirewall.train --model-only   "
@@ -58,6 +60,8 @@ class Verdict:
     text_model_score: float | None = None
     thresholds: dict = field(default_factory=dict)
     latency_ms: float = 0.0
+    agent_signals: list = field(default_factory=list)     # [{id, description}] indirect / agent-injection rules
+    escalated_by_rules: bool = False                      # True when the agent rules raised the verdict
 
     @property
     def allowed(self) -> bool:
@@ -73,6 +77,9 @@ class Verdict:
             parts.append(f"type={self.attack_type_label}")
         if self.signatures:
             parts.append("signatures=" + ",".join(s["id"] for s in self.signatures))
+        if self.agent_signals:
+            parts.append("agent_rules=" + ",".join(s["id"] for s in self.agent_signals)
+                         + (" (escalated)" if self.escalated_by_rules else ""))
         return "  ".join(parts)
 
 
@@ -195,6 +202,15 @@ class PromptFirewall:
             verdict.attack_type_label = config.TYPE_DISPLAY.get(verdict.attack_type, verdict.attack_type)
             verdict.type_probabilities = {str(c): round(float(p), 3)
                                           for c, p in zip(self.type_classifier.classes_, proba)}
+
+        # indirect / agent-targeted injection rules (Comet, EchoLeak style); they can only raise the verdict
+        agent_hits = sorted({sid for sid in match_agent_signatures(text)} |
+                            {sid for item in items for sid in match_agent_signatures(item.clean)})
+        verdict.agent_signals = [{"id": sid, "description": AGENT_RULE_INFO[sid][2]} for sid in agent_hits]
+        floor = recommended_floor(agent_hits)
+        if _ORDER[floor] > _ORDER[verdict.action]:
+            verdict.action = floor
+            verdict.escalated_by_rules = True
 
         verdict.latency_ms = round((time.perf_counter() - t0) * 1000, 2)
         return verdict
